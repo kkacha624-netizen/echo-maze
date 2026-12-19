@@ -1,0 +1,18 @@
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#102636,#050c14 75%);min-height:100svh;color:#ddf9ff;font:14px system-ui}
+main{width:min(94vw,65vh,620px);margin:auto;padding:16px 0}
+header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
+strong{font:700 clamp(18px,4vw,26px) monospace;letter-spacing:3px;color:#78f6eb}
+section,aside{margin:12px 0;color:#a4bbc9;text-align:center;font:12px monospace}
+button,select{font:inherit;padding:10px 12px;border-radius:9px;color:#d5ebf5;background:#102331;border:1px solid #274456;cursor:pointer;touch-action:manipulation}
+button:active,button:hover{background:#215564}
+canvas{width:100%;display:block;background:#050e18;border:1px solid #285063;border-radius:16px}
+p{text-align:center;font-size:13px;margin:10px 0}
+footer div{display:grid;grid-template-columns:repeat(3,46px);gap:4px}
+div button{font-size:20px;padding:7px}
+div button:first-child{grid-column:2}
+div button:nth-child(2){grid-column:1}
+#ping{background:#78f6eb;color:#062026;font-weight:bold;font-size:18px;width:45%;height:64px}
+small{display:block;font:11px monospace;letter-spacing:2px}
+aside span{color:#ffb677}
+@media(max-height:540px){main{width:min(94vw,360px)}}

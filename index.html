@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Echo Maze — 音で探る迷路</title>
+<link rel="stylesheet" href="style.css">
+<main>
+<header><strong>◉ ECHO MAZE</strong><button id="sound">音 ON</button></header>
+<section><select id="size" aria-label="難易度"><option value="7">浅層 7 × 7</option><option value="11">中層 11 × 11</option><option value="15">深層 15 × 15</option></select><span id="count"></span><button id="next">新しい迷路 ↻</button></section>
+<canvas width="900" height="900" aria-label="水色の点から左上の橙のひし形を目指す迷路"></canvas>
+<p id="msg" role="status"></p>
+<footer><button id="ping">◎ 反響 <small>SPACE</small></button>
+<div><button data-k="ArrowUp">↑</button><button data-k="ArrowLeft">←</button><button data-k="ArrowDown">↓</button><button data-k="ArrowRight">→</button></div></footer>
+<aside>矢印 / WASD で移動　·　反響で壁を探る　·　<span>◇ 出口</span></aside>
+</main><script type="module" src="game.js"></script></html>

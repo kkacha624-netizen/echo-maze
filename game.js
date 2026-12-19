@@ -1,0 +1,133 @@
+import {maze,distances} from './maze.mjs'
+const $=s=>document.querySelector(s)
+const ctx=$('canvas').getContext('2d')
+let n,board,pos,steps,trail,flash,audio,muted=false,last=-Infinity
+const dirs=()=>[-n,n,-1,1]
+const keys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+function tone(f,delay=0,pan=0){
+  if(muted||!window.AudioContext)return
+  audio??=new AudioContext()
+  if(audio.state==='suspended')audio.resume()
+  const osc=audio.createOscillator(),gain=audio.createGain(),stereo=audio.createStereoPanner()
+  const t=audio.currentTime+delay
+  osc.frequency.value=f
+  stereo.pan.value=pan
+  gain.gain.setValueAtTime(.06,t)
+  gain.gain.exponentialRampToValueAtTime(.0001,t+.42)
+  osc.connect(gain).connect(stereo).connect(audio.destination)
+  osc.start(t)
+  osc.stop(t+.43)
+}
+function ping(silent=false){
+  if(!pos)return
+  const now=performance.now()
+  if(!silent && now-last<300)return
+  last=silent?-Infinity:now
+  const d=distances(board.links,pos)
+  flash=d.map(k=>k<=5?now+k*105:-Infinity)
+  if(silent)return
+  tone(740)
+  dirs().forEach((step,i)=>{
+    let k=0,v=pos
+    while(k<5&&board.links[v].includes(v+step)){v+=step;k++}
+    tone([620,310,440,440][i],.09+k*.105,[0,0,-.85,.85][i])
+  })
+}
+function start(){
+  n=Number($('#size').value)
+  board=maze(n,crypto.getRandomValues(new Uint32Array(1))[0])
+  pos=board.start
+  steps=0
+  trail=new Set([pos])
+  ping(true)
+  statusLine('水色の点を左上の ◇ へ')
+}
+function statusLine(msg){
+  $('#msg').textContent=msg
+  $('#count').textContent=steps+' STEPS'
+}
+function move(i){
+  if(!pos)return
+  const w=pos+dirs()[i]
+  if(!board.links[pos].includes(w)){
+    tone(100)
+    flash[pos]=performance.now()
+    statusLine('壁があります。反響で通路を確認')
+    return
+  }
+  pos=w
+  trail.add(w)
+  steps++
+  tone(260)
+  statusLine(pos?'小さな点は通った場所です':'脱出成功！ '+steps+' 歩 ／ 最短 '+board.depth[board.start]+' 歩')
+  if(!pos){
+    tone(520,.12)
+    tone(780,.25)
+  }
+}
+function draw(t){
+  const s=800/n
+  const x=v=>50+(v%n+.5)*s,y=v=>50+(Math.floor(v/n)+.5)*s
+  ctx.clearRect(0,0,900,900)
+  ctx.lineCap='round'
+  for(let v=0;v<n*n;v++){
+    ctx.fillStyle=trail.has(v)?'#5a9aab':'#183346'
+    ctx.beginPath()
+    ctx.arc(x(v),y(v),trail.has(v)?4:2,0,7)
+    ctx.fill()
+    const age=t-flash[v]
+    const a=!pos?1:Math.max(v===pos?.65:0,age<0?0:1-age/3200)
+    if(!a)continue
+    ctx.globalAlpha=a
+    ctx.fillStyle='#10353e'
+    ctx.fillRect(x(v)-s/2,y(v)-s/2,s,s)
+    ctx.strokeStyle='#72f2ed'
+    ctx.lineWidth=5
+    dirs().forEach((step,i)=>{
+      if(board.links[v].includes(v+step))return
+      const sign=i%2?1:-1
+      const dx=i<2?1:0,dy=1-dx
+      const X=x(v)+dy*sign*s/2,Y=y(v)+dx*sign*s/2
+      ctx.beginPath()
+      ctx.moveTo(X-dx*s/2,Y-dy*s/2)
+      ctx.lineTo(X+dx*s/2,Y+dy*s/2)
+      ctx.stroke()
+    })
+    ctx.globalAlpha=1
+    if(trail.has(v)){ctx.fillStyle='#72adba';ctx.fillRect(x(v)-3,y(v)-3,6,6)}
+  }
+  ctx.save()
+  ctx.translate(x(0),y(0))
+  ctx.rotate(Math.PI/4)
+  ctx.strokeStyle='#ffb065'
+  ctx.lineWidth=5
+  ctx.strokeRect(-13,-13,26,26)
+  ctx.restore()
+  ctx.shadowBlur=22
+  ctx.shadowColor=ctx.fillStyle='#73fff2'
+  ctx.beginPath()
+  ctx.arc(x(pos),y(pos),12,0,7)
+  ctx.fill()
+  ctx.shadowBlur=0
+  requestAnimationFrame(draw)
+}
+$('#sound').onclick=()=>{
+  muted=!muted
+  $('#sound').textContent=muted?'音 OFF':'音 ON'
+  if(muted)audio?.suspend()
+  else tone(520)
+}
+$('#ping').onclick=()=>ping()
+$('#next').onclick=start
+$('#size').onchange=start
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>move(keys.indexOf(b.dataset.k)))
+window.onkeydown=e=>{
+  if(e.target.tagName==='SELECT'||e.ctrlKey||e.altKey||e.metaKey)return
+  const i=keys.indexOf(e.key)>=0?keys.indexOf(e.key):['KeyW','KeyS','KeyA','KeyD'].indexOf(e.code)
+  if(i<0&&e.code!=='Space')return
+  e.preventDefault()
+  if(i>=0)move(i)
+  else if(!e.repeat)ping()
+}
+start()
+requestAnimationFrame(draw)
