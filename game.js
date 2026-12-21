@@ -1,10 +1,13 @@
+import {pulse,paint,period} from './waves.mjs'
+let enemy,caught
+let waves,charges,capacity,seed,readyTimer
 import {maze,distances} from './maze.mjs'
 const $=s=>document.querySelector(s)
 const ctx=$('canvas').getContext('2d')
-let n,board,pos,steps,trail,flash,audio,muted=false,last=-Infinity
+let n,board,pos,steps,trail,flash,audio,muted=false
 const dirs=()=>[-n,n,-1,1]
 const keys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
-function tone(f,delay=0,pan=0){
+function tone(f,delay=0,pan=0,level=.06){
   if(muted||!window.AudioContext)return
   audio??=new AudioContext()
   if(audio.state==='suspended')audio.resume()
@@ -12,32 +15,57 @@ function tone(f,delay=0,pan=0){
   const t=audio.currentTime+delay
   osc.frequency.value=f
   stereo.pan.value=pan
-  gain.gain.setValueAtTime(.06,t)
+  gain.gain.setValueAtTime(level,t)
   gain.gain.exponentialRampToValueAtTime(.0001,t+.42)
   osc.connect(gain).connect(stereo).connect(audio.destination)
   osc.start(t)
   osc.stop(t+.43)
 }
 function ping(silent=false){
-  if(!pos)return
+  if(!pos||caught)return
   const now=performance.now()
-  if(!silent && now-last<300)return
-  last=silent?-Infinity:now
+  if(!silent && ($("#ping").disabled||charges===0))return
+  if(!silent){
+    charges--
+    $('#ping').disabled=true
+    readyTimer=setTimeout(()=>{$('#ping').disabled=charges===0||!pos||caught},1500)
+  }
+  $('#charges').textContent='反響 '+charges+' / '+capacity
+
   const d=distances(board.links,pos)
-  flash=d.map(k=>k<=5?now+k*105:-Infinity)
+  flash=d.map(k=>k<=5?now+(k+.5)*period:-Infinity)
+  const wave=pulse(board.links,n,pos,now)
+  waves=silent?[wave]:[...waves.slice(-1),wave]
   if(silent)return
   tone(740)
-  dirs().forEach((step,i)=>{
-    let k=0,v=pos
-    while(k<5&&board.links[v].includes(v+step)){v+=step;k++}
-    tone([620,310,440,440][i],.09+k*.105,[0,0,-.85,.85][i])
+  // Four axial echoes follow the round-trip travel time.
+  ;[0,180,360,540].forEach((index,i)=>{
+    const {d,dx}=wave.rays[index]
+    if(d>5.5)return
+    const delay=2*d*period/1000
+    const gain=.04/(1+d*.6)
+    const pitch=[440,310,440,620][i]
+    tone(pitch,delay,dx*.9,gain)
+    tone(pitch*.99,delay+.08,dx*.65,gain*.3)
   })
 }
 function start(){
+  seed=crypto.getRandomValues(new Uint32Array(1))[0]
+  retry()
+}
+function retry(){
+  clearTimeout(readyTimer)
+  $('#ping').disabled=false
+  if(audio){audio.close();audio=null}
   n=Number($('#size').value)
-  board=maze(n,crypto.getRandomValues(new Uint32Array(1))[0])
+  board=maze(n,seed)
+  capacity={7:8,11:16,15:28}[n]
+  charges=capacity
   pos=board.start
   steps=0
+  enemy=null
+  caught=false
+  hunterStatus()
   trail=new Set([pos])
   ping(true)
   statusLine('水色の点を左上の ◇ へ')
@@ -46,8 +74,30 @@ function statusLine(msg){
   $('#msg').textContent=msg
   $('#count').textContent=steps+' STEPS'
 }
+function hunterStatus(){
+  const label=$('#hunter')
+  if(!pos)label.textContent='脱出成功'
+  else if(caught)label.textContent='捕獲'
+  else if(enemy===null)label.textContent='追跡まで '+(6-steps)+' 歩'
+  else label.textContent='敵まで '+distances(board.links,pos)[enemy]+' 歩'
+}
+function chase(){
+  if(pos && steps===6)enemy=board.start
+  else if(pos && enemy!==null && enemy!==pos && steps%4!==0){
+    const d=distances(board.links,pos)
+    enemy=board.links[enemy].find(w=>d[w]===d[enemy]-1)
+  }
+  caught=pos===enemy
+  hunterStatus()
+  if(caught){
+    $('#ping').disabled=true
+    tone(88)
+    tone(60,.17)
+    statusLine('追跡者に捕まった！ 再挑戦で同じ迷路へ')
+  }
+}
 function move(i){
-  if(!pos)return
+  if(!pos||caught)return
   const w=pos+dirs()[i]
   if(!board.links[pos].includes(w)){
     tone(100)
@@ -58,9 +108,12 @@ function move(i){
   pos=w
   trail.add(w)
   steps++
+  chase()
+  if(caught)return
   tone(260)
-  statusLine(pos?'小さな点は通った場所です':'脱出成功！ '+steps+' 歩 ／ 最短 '+board.depth[board.start]+' 歩')
+  statusLine(pos?'赤い▲から逃げよう。小さな点は足跡':'脱出成功！ '+steps+' 歩 ／ 最短 '+board.depth[board.start]+' 歩')
   if(!pos){
+    $('#ping').disabled=true
     tone(520,.12)
     tone(780,.25)
   }
@@ -96,6 +149,7 @@ function draw(t){
     ctx.globalAlpha=1
     if(trail.has(v)){ctx.fillStyle='#72adba';ctx.fillRect(x(v)-3,y(v)-3,6,6)}
   }
+  for(const wave of waves)paint(ctx,wave,t,s)
   ctx.save()
   ctx.translate(x(0),y(0))
   ctx.rotate(Math.PI/4)
@@ -109,17 +163,33 @@ function draw(t){
   ctx.arc(x(pos),y(pos),12,0,7)
   ctx.fill()
   ctx.shadowBlur=0
+  if(enemy!==null && pos){
+    ctx.save()
+    ctx.translate(x(enemy),y(enemy))
+    ctx.fillStyle=ctx.shadowColor='#ff405f'
+    ctx.shadowBlur=18
+    ctx.beginPath()
+    ctx.moveTo(0,-19)
+    ctx.lineTo(18,14)
+    ctx.lineTo(-18,14)
+    ctx.fill()
+    ctx.shadowBlur=0
+    ctx.fillStyle='#fff'
+    ctx.fillRect(-7,2,14,4)
+    ctx.restore()
+  }
   requestAnimationFrame(draw)
 }
 $('#sound').onclick=()=>{
   muted=!muted
   $('#sound').textContent=muted?'音 OFF':'音 ON'
-  if(muted)audio?.suspend()
+  if(muted){audio?.close();audio=null}
   else tone(520)
 }
 $('#ping').onclick=()=>ping()
+$('#retry').onclick=retry
 $('#next').onclick=start
-$('#size').onchange=start
+$('#size').onchange=()=>{start();$('#size').blur()}
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>move(keys.indexOf(b.dataset.k)))
 window.onkeydown=e=>{
   if(e.target.tagName==='SELECT'||e.ctrlKey||e.altKey||e.metaKey)return
