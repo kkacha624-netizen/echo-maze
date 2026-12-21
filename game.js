@@ -1,10 +1,12 @@
+import {pulse,paint,period} from './waves.mjs'
+let wave
 import {maze,distances} from './maze.mjs'
 const $=s=>document.querySelector(s)
 const ctx=$('canvas').getContext('2d')
 let n,board,pos,steps,trail,flash,audio,muted=false,last=-Infinity
 const dirs=()=>[-n,n,-1,1]
 const keys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
-function tone(f,delay=0,pan=0){
+function tone(f,delay=0,pan=0,level=.06){
   if(muted||!window.AudioContext)return
   audio??=new AudioContext()
   if(audio.state==='suspended')audio.resume()
@@ -12,7 +14,7 @@ function tone(f,delay=0,pan=0){
   const t=audio.currentTime+delay
   osc.frequency.value=f
   stereo.pan.value=pan
-  gain.gain.setValueAtTime(.06,t)
+  gain.gain.setValueAtTime(level,t)
   gain.gain.exponentialRampToValueAtTime(.0001,t+.42)
   osc.connect(gain).connect(stereo).connect(audio.destination)
   osc.start(t)
@@ -21,19 +23,26 @@ function tone(f,delay=0,pan=0){
 function ping(silent=false){
   if(!pos)return
   const now=performance.now()
-  if(!silent && now-last<300)return
+  if(!silent && now-last<1500)return
   last=silent?-Infinity:now
   const d=distances(board.links,pos)
-  flash=d.map(k=>k<=5?now+k*105:-Infinity)
+  flash=d.map(k=>k<=5?now+(k+.5)*period:-Infinity)
+  wave=pulse(board.links,n,pos,now)
   if(silent)return
   tone(740)
-  dirs().forEach((step,i)=>{
-    let k=0,v=pos
-    while(k<5&&board.links[v].includes(v+step)){v+=step;k++}
-    tone([620,310,440,440][i],.09+k*.105,[0,0,-.85,.85][i])
+  // Four axial echoes follow the round-trip travel time.
+  ;[0,180,360,540].forEach((index,i)=>{
+    const {d,dx}=wave.rays[index]
+    if(d>5.5)return
+    const delay=2*d*period/1000
+    const gain=.04/(1+d*.6)
+    const pitch=[440,310,440,620][i]
+    tone(pitch,delay,dx*.9,gain)
+    tone(pitch*.99,delay+.08,dx*.65,gain*.3)
   })
 }
 function start(){
+  if(audio){audio.close();audio=null}
   n=Number($('#size').value)
   board=maze(n,crypto.getRandomValues(new Uint32Array(1))[0])
   pos=board.start
@@ -96,6 +105,7 @@ function draw(t){
     ctx.globalAlpha=1
     if(trail.has(v)){ctx.fillStyle='#72adba';ctx.fillRect(x(v)-3,y(v)-3,6,6)}
   }
+  paint(ctx,wave,t,s)
   ctx.save()
   ctx.translate(x(0),y(0))
   ctx.rotate(Math.PI/4)
@@ -114,7 +124,7 @@ function draw(t){
 $('#sound').onclick=()=>{
   muted=!muted
   $('#sound').textContent=muted?'音 OFF':'音 ON'
-  if(muted)audio?.suspend()
+  if(muted){audio?.close();audio=null}
   else tone(520)
 }
 $('#ping').onclick=()=>ping()
