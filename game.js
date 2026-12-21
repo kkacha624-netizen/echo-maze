@@ -1,4 +1,5 @@
 import {pulse,paint,period} from './waves.mjs'
+let enemy,caught
 let wave,charges,capacity,seed,readyTimer
 import {maze,distances} from './maze.mjs'
 const $=s=>document.querySelector(s)
@@ -21,13 +22,13 @@ function tone(f,delay=0,pan=0,level=.06){
   osc.stop(t+.43)
 }
 function ping(silent=false){
-  if(!pos)return
+  if(!pos||caught)return
   const now=performance.now()
   if(!silent && (now-last<1500||charges===0))return
   if(!silent){
     charges--
     $('#ping').disabled=true
-    readyTimer=setTimeout(()=>{$('#ping').disabled=charges===0||!pos},1500)
+    readyTimer=setTimeout(()=>{$('#ping').disabled=charges===0||!pos||caught},1500)
   }
   $('#charges').textContent='反響 '+charges+' / '+capacity
   last=silent?-Infinity:now
@@ -61,6 +62,9 @@ function retry(){
   charges=capacity
   pos=board.start
   steps=0
+  enemy=null
+  caught=false
+  hunterStatus()
   trail=new Set([pos])
   ping(true)
   statusLine('水色の点を左上の ◇ へ')
@@ -69,8 +73,30 @@ function statusLine(msg){
   $('#msg').textContent=msg
   $('#count').textContent=steps+' STEPS'
 }
+function hunterStatus(){
+  const label=$('#hunter')
+  if(!pos)label.textContent='脱出成功'
+  else if(caught)label.textContent='捕獲'
+  else if(enemy===null)label.textContent='追跡まで '+(6-steps)+' 歩'
+  else label.textContent='敵まで '+distances(board.links,pos)[enemy]+' 歩'
+}
+function chase(){
+  if(pos && steps===6)enemy=board.start
+  else if(pos && enemy!==null && enemy!==pos && steps%4!==0){
+    const d=distances(board.links,pos)
+    enemy=board.links[enemy].find(w=>d[w]===d[enemy]-1)
+  }
+  caught=pos===enemy
+  hunterStatus()
+  if(caught){
+    $('#ping').disabled=true
+    tone(88)
+    tone(60,.17)
+    statusLine('追跡者に捕まった！ 再挑戦で同じ迷路へ')
+  }
+}
 function move(i){
-  if(!pos)return
+  if(!pos||caught)return
   const w=pos+dirs()[i]
   if(!board.links[pos].includes(w)){
     tone(100)
@@ -81,8 +107,10 @@ function move(i){
   pos=w
   trail.add(w)
   steps++
+  chase()
+  if(caught)return
   tone(260)
-  statusLine(pos?'小さな点は通った場所です':'脱出成功！ '+steps+' 歩 ／ 最短 '+board.depth[board.start]+' 歩')
+  statusLine(pos?'赤い▲から逃げよう。小さな点は足跡':'脱出成功！ '+steps+' 歩 ／ 最短 '+board.depth[board.start]+' 歩')
   if(!pos){
     $('#ping').disabled=true
     tone(520,.12)
@@ -134,6 +162,21 @@ function draw(t){
   ctx.arc(x(pos),y(pos),12,0,7)
   ctx.fill()
   ctx.shadowBlur=0
+  if(enemy!==null && pos){
+    ctx.save()
+    ctx.translate(x(enemy),y(enemy))
+    ctx.fillStyle=ctx.shadowColor='#ff405f'
+    ctx.shadowBlur=18
+    ctx.beginPath()
+    ctx.moveTo(0,-19)
+    ctx.lineTo(18,14)
+    ctx.lineTo(-18,14)
+    ctx.fill()
+    ctx.shadowBlur=0
+    ctx.fillStyle='#fff'
+    ctx.fillRect(-7,2,14,4)
+    ctx.restore()
+  }
   requestAnimationFrame(draw)
 }
 $('#sound').onclick=()=>{
