@@ -1,10 +1,10 @@
 import {pulse,paint,period} from './waves.mjs'
 let enemy,caught
-let wave,charges,capacity,seed,readyTimer
+let waves,charges,capacity,seed,readyTimer
 import {maze,distances} from './maze.mjs'
 const $=s=>document.querySelector(s)
 const ctx=$('canvas').getContext('2d')
-let n,board,pos,steps,trail,flash,audio,muted=false,last=-Infinity
+let n,board,pos,steps,trail,flash,audio,muted=false
 const dirs=()=>[-n,n,-1,1]
 const keys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 function tone(f,delay=0,pan=0,level=.06){
@@ -24,17 +24,18 @@ function tone(f,delay=0,pan=0,level=.06){
 function ping(silent=false){
   if(!pos||caught)return
   const now=performance.now()
-  if(!silent && (now-last<1500||charges===0))return
+  if(!silent && ($("#ping").disabled||charges===0))return
   if(!silent){
     charges--
     $('#ping').disabled=true
     readyTimer=setTimeout(()=>{$('#ping').disabled=charges===0||!pos||caught},1500)
   }
   $('#charges').textContent='反響 '+charges+' / '+capacity
-  last=silent?-Infinity:now
+
   const d=distances(board.links,pos)
   flash=d.map(k=>k<=5?now+(k+.5)*period:-Infinity)
-  wave=pulse(board.links,n,pos,now)
+  const wave=pulse(board.links,n,pos,now)
+  waves=silent?[wave]:[...waves.slice(-1),wave]
   if(silent)return
   tone(740)
   // Four axial echoes follow the round-trip travel time.
@@ -148,7 +149,7 @@ function draw(t){
     ctx.globalAlpha=1
     if(trail.has(v)){ctx.fillStyle='#72adba';ctx.fillRect(x(v)-3,y(v)-3,6,6)}
   }
-  paint(ctx,wave,t,s)
+  for(const wave of waves)paint(ctx,wave,t,s)
   ctx.save()
   ctx.translate(x(0),y(0))
   ctx.rotate(Math.PI/4)

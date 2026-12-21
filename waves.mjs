@@ -23,7 +23,7 @@ export function pulse(links,n,origin,time){
     const {length:d,vertical,v}=cast(links,n,origin,x,y,dx,dy,5.5)
     const hx=x+d*dx,hy=y+d*dy
     const rx=vertical?-dx:dx,ry=vertical?dy:-dy
-    const end=d>5.5?0:Math.min(2,cast(links,n,v,hx,hy,rx,ry,2).length)
+    const end=d>5.5?0:Math.min(6,cast(links,n,v,hx,hy,rx,ry,6).length)
     rays.push({dx,dy,d,hx,hy,rx,ry,end})
   }
   return {time,x,y,rays}
@@ -31,7 +31,7 @@ export function pulse(links,n,origin,time){
 
 export function paint(ctx,wave,t,s){
   const r=(t-wave.time)/period
-  if(r<0||r>7.5)return
+  if(r<0||r>11.5)return
   ctx.save()
   ctx.translate(50,50)
   ctx.scale(s,s)
@@ -52,10 +52,11 @@ export function paint(ctx,wave,t,s){
       ctx.fillRect(hx-.027,hy-.027,.054,.054)
     }
     if(a<end){
-      ctx.globalAlpha=1-a/end
+      ctx.globalAlpha=1-.75*a/end
       ctx.fillStyle='#ce8cff'
       ctx.fillRect(hx+rx*a-.021,hy+ry*a-.021,.042,.042)
     }
   }
   ctx.restore()
 }
+

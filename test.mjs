@@ -14,3 +14,15 @@ for(const n of [7,11,15]) for(let seed=0;seed<256;seed++){
   })
 }
 console.log('768 mazes passed')
+import {pulse} from './waves.mjs'
+const corridor=maze(7,42).links
+const wave=pulse(corridor,7,0,0)
+for(const ray of wave.rays){
+  assert.ok(ray.d>=.5)
+  assert.ok(ray.end>=0)
+  if(ray.end){
+    const nx=Math.abs(ray.hx-Math.round(ray.hx))<1e-8
+    assert.equal(ray.rx,nx?-ray.dx:ray.dx)
+    assert.equal(ray.ry,nx?ray.dy:-ray.dy)
+  }
+}
