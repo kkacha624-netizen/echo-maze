@@ -1,5 +1,5 @@
 import {pulse,paint,period} from './waves.mjs'
-let wave
+let wave,charges,capacity,seed,readyTimer
 import {maze,distances} from './maze.mjs'
 const $=s=>document.querySelector(s)
 const ctx=$('canvas').getContext('2d')
@@ -23,7 +23,13 @@ function tone(f,delay=0,pan=0,level=.06){
 function ping(silent=false){
   if(!pos)return
   const now=performance.now()
-  if(!silent && now-last<1500)return
+  if(!silent && (now-last<1500||charges===0))return
+  if(!silent){
+    charges--
+    $('#ping').disabled=true
+    readyTimer=setTimeout(()=>{$('#ping').disabled=charges===0||!pos},1500)
+  }
+  $('#charges').textContent='反響 '+charges+' / '+capacity
   last=silent?-Infinity:now
   const d=distances(board.links,pos)
   flash=d.map(k=>k<=5?now+(k+.5)*period:-Infinity)
@@ -42,9 +48,17 @@ function ping(silent=false){
   })
 }
 function start(){
+  seed=crypto.getRandomValues(new Uint32Array(1))[0]
+  retry()
+}
+function retry(){
+  clearTimeout(readyTimer)
+  $('#ping').disabled=false
   if(audio){audio.close();audio=null}
   n=Number($('#size').value)
-  board=maze(n,crypto.getRandomValues(new Uint32Array(1))[0])
+  board=maze(n,seed)
+  capacity={7:8,11:16,15:28}[n]
+  charges=capacity
   pos=board.start
   steps=0
   trail=new Set([pos])
@@ -70,6 +84,7 @@ function move(i){
   tone(260)
   statusLine(pos?'小さな点は通った場所です':'脱出成功！ '+steps+' 歩 ／ 最短 '+board.depth[board.start]+' 歩')
   if(!pos){
+    $('#ping').disabled=true
     tone(520,.12)
     tone(780,.25)
   }
@@ -128,8 +143,9 @@ $('#sound').onclick=()=>{
   else tone(520)
 }
 $('#ping').onclick=()=>ping()
+$('#retry').onclick=retry
 $('#next').onclick=start
-$('#size').onchange=start
+$('#size').onchange=()=>{start();$('#size').blur()}
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>move(keys.indexOf(b.dataset.k)))
 window.onkeydown=e=>{
   if(e.target.tagName==='SELECT'||e.ctrlKey||e.altKey||e.metaKey)return

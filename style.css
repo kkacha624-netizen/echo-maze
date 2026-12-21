@@ -16,3 +16,10 @@ div button:nth-child(2){grid-column:1}
 small{display:block;font:11px monospace;letter-spacing:2px}
 aside span{color:#ffb677}
 @media(max-height:540px){main{width:min(94vw,360px)}}
+.hud{margin:7px 0;font:13px system-ui}
+#charges{color:#79fff3}
+#hunter{color:#ff858e}
+#retry{padding:5px 9px}
+#ping:disabled{background:#22394b;color:#9db4c2;cursor:default}
+#msg{min-height:20px}
+@media(max-height:800px) and (min-height:540px){main{width:min(94vw,57vh);padding-top:6px}aside,section,p{margin:6px 0}}
