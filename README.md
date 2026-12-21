@@ -4,6 +4,21 @@
 
 暗闇で反響を頼りに、水色の点を左上の橙色のひし形まで導く探索ゲームです。2023年のUnityサウンドゲームジャムで取り組んだ題材をもとに、新しく個人制作しました。開発・検証にCodexを使用しています。
 
+[![Verify](https://github.com/kkacha624-netizen/echo-maze/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kkacha624-netizen/echo-maze/actions/workflows/verify.yml)
+[![CodeQL](https://img.shields.io/badge/security-CodeQL-225566)](https://github.com/kkacha624-netizen/echo-maze/security/code-scanning)
+[v1.0.0 リリースノート](https://github.com/kkacha624-netizen/echo-maze/releases/tag/v1.0.0)
+
+| 反響で進路を探す | 赤い追跡者から逃げる |
+| --- | --- |
+| ![プレイ動画](docs/play.gif) | ![敵と反射波](docs/game.png) |
+
+## 設計の出発点
+
+ゲームジャムで難しかったのは、必ず解けて正解の道が一本になる迷路を作ることと、音の反響を画面で伝えることでした。今回はランダムな深さ優先探索で未訪問のマスにだけ通路を掘ります。出口から最も深いマスを出発点にすると、開始直後にゴールする配置を避けられます。
+
+水色の波が壁に触れると白く発光し、紫の波が戻ります。反響を観察する時間を確保するため、敵はプレイヤーが歩いたときだけ動きます。
+
+
 ## 遊び方
 
 矢印キー・WASD・画面の方向ボタンで1マス移動。Spaceまたは「反響」で通路に沿って5歩先まで壁が浮かび、約3秒で消えます。点は足跡です。出口に着くと最短歩数と比較できます。
@@ -17,6 +32,15 @@
 main は公開版です。機能ごとに codex/ 以下のブランチで作業し、検証後に統合します。
 
 ## 経路の保証
+
+```mermaid
+flowchart LR
+  A[未訪問の隣接マスに通路を掘る] --> B[親と深さを記録]
+  B --> C[JavaScriptで768盤面を検査]
+  D[親の深さが1小さい・辺は親子間のみ] --> E[Leanの迷路モデル]
+  E --> F[出口に到達可能]
+  E --> G[単純経路は一意]
+```
 
 [Lean 4 の証明](Maze.lean) は、出口を 0 とし、各非出口マスの親が深さ 1 だけ浅く、通路が親子間の双方向の辺だけであるモデルを扱います。親をたどると深さが減るため必ず出口に到達します (reachable)。出口までの単純経路で子へ下ると戻る際に同じマスを再訪するため、常に親を選ぶ必要があります (descends, unique)。
 
